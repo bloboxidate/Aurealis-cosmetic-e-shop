@@ -94,7 +94,8 @@ working locally.
 |---|---|
 | `FAWATERAK_ENV` | `staging` (test payments, `staging.fawaterk.com`) or `live` (`app.fawaterk.com`). Default `staging` |
 | `FAWATERAK_CLIENT_ID`, `FAWATERAK_CLIENT_SECRET` | Fawaterak dashboard → Integrations → OAuth client credentials. Secrets |
-| `FAWATERAK_API_KEY` | The vendor API key (a different value). Signs the paid webhook. Secret |
+| `FAWATERAK_API_KEY` | The provider / vendor API key (a different value from the OAuth client). Signs the paid webhook. Secret |
+| `FAWATERAK_HASH_KEY` | Optional: the hash API key. Either key is accepted for the webhook signature, so set the one(s) your dashboard shows. Secret |
 | `FAWATERAK_DRY_RUN` | `1` while testing on staging: the payment is verified but **no Sariee order is placed** (Sariee orders are real and cannot be cancelled). Remove it to go live |
 
 Then switch it on in Admin → Site settings → Payment options. The paid webhook URL is sent with every payment

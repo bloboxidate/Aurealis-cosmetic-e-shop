@@ -1,7 +1,8 @@
 // Fawaterak (API v3) client: hosted-checkout card payments.
 //
 // Auth is OAuth client credentials (Bearer on /api/v3/*). The webhook signature is signed with the separate *vendor API key*.
-// Env: FAWATERAK_ENV (staging | live, default staging), FAWATERAK_CLIENT_ID, FAWATERAK_CLIENT_SECRET, FAWATERAK_API_KEY.
+// Env: FAWATERAK_ENV (staging | live, default staging), FAWATERAK_CLIENT_ID, FAWATERAK_CLIENT_SECRET, FAWATERAK_API_KEY
+// (provider key), optional FAWATERAK_HASH_KEY (hash API key; either may sign webhooks).
 // Every call is bounded by a timeout; errors carry only short, safe text (never the secrets).
 const crypto = require('crypto');
 
@@ -17,9 +18,15 @@ function base() {
 // The origin the customer is sent to (the hosted page): needed for the CSP form-action list in server.js.
 function origin() { return base(); }
 
-// True when all three credentials are present. The admin toggle only matters once this is true.
+// The secrets a webhook may be signed with: the vendor/provider API key, and optionally the hash API key (Fawaterak's dashboard
+// shows both and it is not obvious which one signs webhooks, so either is accepted; both are secrets only the merchant holds).
+function webhookKeys() {
+  return [process.env.FAWATERAK_API_KEY, process.env.FAWATERAK_HASH_KEY].map((k) => String(k || '').trim()).filter(Boolean);
+}
+
+// True when the OAuth client and at least one webhook key are present. The admin toggle only matters once this is true.
 function configured() {
-  return !!(process.env.FAWATERAK_CLIENT_ID && process.env.FAWATERAK_CLIENT_SECRET && process.env.FAWATERAK_API_KEY);
+  return !!(process.env.FAWATERAK_CLIENT_ID && process.env.FAWATERAK_CLIENT_SECRET && webhookKeys().length);
 }
 
 // Skip placing the Sariee order after a verified payment (staging tests): a Sariee order is real and cannot be cancelled.
@@ -57,11 +64,21 @@ async function accessToken(force) {
 
 // Authenticated call; one retry with a fresh token if the cached one was rejected.
 async function api(method, path, body) {
+  // One retry for a dropped connection (no HTTP status: a reused idle socket the server just closed, a brief network blip).
+  // Safe for every call here: reading a status is idempotent, and a repeated createTransaction only leaves an unused payment link.
+  const once = async (force) => {
+    try {
+      return await request(method, path, { body, token: await accessToken(force) });
+    } catch (err) {
+      if (err.status || (err.name !== 'TypeError' && err.name !== 'AbortError' && err.name !== 'TimeoutError')) throw err;
+      return request(method, path, { body, token: await accessToken(force) });
+    }
+  };
   try {
-    return await request(method, path, { body, token: await accessToken() });
+    return await once(false);
   } catch (err) {
     if (err.status !== 401) throw err;
-    return request(method, path, { body, token: await accessToken(true) });
+    return once(true);
   }
 }
 
@@ -97,16 +114,20 @@ async function transactionData(intentKey) {
   return { paid: Number(x.paid) === 1, totalCents: Math.round(Number(x.total) * 100), currency: x.currency || '', status: x.status_text || '' };
 }
 
-// Webhook signature: HMAC-SHA256 over "TransactionId=..&TransactionKey=..&PaymentMethod=.." with the vendor API key.
+// Webhook signature: HMAC-SHA256 over "TransactionId=..&TransactionKey=..&PaymentMethod=.." with the vendor API key (or the hash key).
 // Compared in constant time. The caller still confirms with transactionData().
 function webhookValid(b) {
-  const key = process.env.FAWATERAK_API_KEY;
+  const keys = webhookKeys();
   const given = String((b && (b.transactionHashKey || b.hashKey)) || '');
-  if (!key || !given) return false;
+  if (!keys.length || !given) return false;
   const text = `TransactionId=${b.transaction_id}&TransactionKey=${b.transaction_key}&PaymentMethod=${b.payment_method}`;
-  const want = crypto.createHmac('sha256', key).update(text).digest('hex');
-  const a = Buffer.from(want); const c = Buffer.from(given.toLowerCase());
-  return a.length === c.length && crypto.timingSafeEqual(a, c);
+  const c = Buffer.from(given.toLowerCase());
+  let ok = false;
+  for (const key of keys) { // no early exit: every key is always checked
+    const a = Buffer.from(crypto.createHmac('sha256', key).update(text).digest('hex'));
+    if (a.length === c.length && crypto.timingSafeEqual(a, c)) ok = true;
+  }
+  return ok;
 }
 
 module.exports = { configured, dryRun, origin, createTransaction, transactionData, webhookValid };
