@@ -7,7 +7,7 @@ const db = require('../db/database');
 const sariee = require('./sariee');
 
 // Remember an order placed through the site.
-// `paymentMethod` ('cod' | 'instapay'): Sariee only knows cash on delivery, so what the customer really chose is kept here.
+// `paymentMethod` ('cod' | 'instapay' | 'card'): Sariee only knows cash on delivery, so what the customer really chose is kept here.
 async function record({ sarieeOrderId, userId = null, email = '', paymentMethod = 'cod', firstName = '' }) {
   if (!sarieeOrderId) return;
   // Insert once; ignore if we've already recorded this order id.
@@ -50,7 +50,7 @@ function mapOrder(sarieeOrderId, d, paymentMethod) {
     number: d.invoice_number ? `#${d.invoice_number}` : sarieeOrderId.slice(0, 8),
     date: d.date || '',
     status: d.status_name || d.status || '',
-    payment: paymentMethod === 'instapay' ? 'InstaPay' : (d.payment_method_name || d.payment_method || ''),
+    payment: paymentMethod === 'instapay' ? 'InstaPay' : paymentMethod === 'card' ? 'Card (paid online)' : (d.payment_method_name || d.payment_method || ''),
     subtotal_cents: money(d.total_amount),
     shipping_cents: money(d.shipping_fees),
     total_cents: money(d.final_amount != null ? d.final_amount : d.total_amount),

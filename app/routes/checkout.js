@@ -13,11 +13,11 @@ const { checkoutLimiter } = require('../middleware/rate-limit');
 // when multiple routers share the '/' mount path (it silently 403'd every
 // request to wishlist.js, which is registered after this router).
 const { emailRe, mobileRe } = require('../lib/validators');
-const mailer = require('../lib/mailer');
-const emails = require('../lib/emails');
 const content = require('../lib/content');
 const shipping = require('../lib/shipping');
+const payments = require('../lib/payments');
 const issues = require('../lib/issues');
+const { placeOrder } = require('../lib/placeOrder');
 
 // Resolve the store's Cash-On-Delivery method (offline, paymentId 0), with a
 // safe fallback so checkout still renders if the lookup hiccups.
@@ -70,30 +70,8 @@ function checkoutView(t, g, values) {
   return { ...t, ...pricing(t, city && city.state), shipQuotes: quotesByCity(t, g.states) };
 }
 
-// After a failed checkout-action: { id } of the website order Sariee saved for this customer since `since` (epoch ms), or
-// { id: null, error } when there is none or the lookup itself failed. Matches on customer name and creation time (the
-// company sales list carries no email); never throws.
-async function findPlacedOrder(f, since) {
-  const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
-  try {
-    const r = await Promise.race([
-      sariee.call('get-api-company-sales', { query: { per_page: 10 } }),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('slow')), 5000)),
-    ]);
-    const list = (r.data && r.data.data) || [];
-    const want = norm(`${f.first_name} ${f.last_name}`);
-    // 60 s of slack for the difference between Sariee's clock and ours.
-    const hits = (Array.isArray(list) ? list : []).filter((o) =>
-      o.type === 'order' && norm(o.customer_name) === want && Date.parse(o.created_at) >= since - 60000);
-    hits.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-    return { id: hits[0] ? hits[0].id : null, error: hits[0] ? '' : 'no matching order in Sariee' };
-  } catch (err) {
-    console.error('[checkout] could not look for a saved order: %s', err.message);
-    return { id: null, error: 'lookup failed: ' + err.message };
-  }
-}
-
 router.get('/checkout', ah(async (req, res) => {
+  await payments.restore(req); // came back from the payment page without paying: give the bag back
   const t = await cart.totals(req, { promoCode: req.session.promo || '' });
   if (t.items.length === 0) {
     flash(req, 'error', 'Your bag is empty.');
@@ -108,6 +86,7 @@ router.get('/checkout', ah(async (req, res) => {
     ...checkoutView(t, g, values),
     cityGroups: g.states,
     codPaymentId: cod.id,
+    cardOn: payments.available(payment),
     codName: cod.name,
     payment,
     values,
@@ -130,7 +109,7 @@ router.post('/checkout', verifyCsrf, checkoutLimiter, ah(async (req, res) => {
     const [g, cod, payment] = await Promise.all([geo.cityGroups(), codMethod(req), content.get('payment')]);
     return res.status(status).render('checkout', {
       title: 'Checkout — Auréalis', ...checkoutView(t, g, f),
-      cityGroups: g.states, codPaymentId: cod.id, codName: cod.name, payment, values: f,
+      cityGroups: g.states, codPaymentId: cod.id, cardOn: payments.available(payment), codName: cod.name, payment, values: f,
     });
   };
 
@@ -144,125 +123,65 @@ router.post('/checkout', verifyCsrf, checkoutLimiter, ah(async (req, res) => {
 
   // What the customer chose is checked here, never trusted from the form: Sariee only has cash on delivery, so an
   // InstaPay order is placed there as cash on delivery and marked on our side (database, emails, confirmation page).
+  // A card order is only placed after Fawaterak confirms the payment (lib/payments.js).
   const payment = await content.get('payment');
-  const method = f.payment_method === 'instapay' ? 'instapay' : 'cod';
+  const method = f.payment_method === 'instapay' ? 'instapay' : f.payment_method === 'card' ? 'card' : 'cod';
   if (method === 'instapay' && !payment.instapay_enabled) return rerender('That payment option is not available right now. Please choose another.');
+  if (method === 'card' && !payments.available(payment)) return rerender('That payment option is not available right now. Please choose another.');
   const cod = await codMethod(req);
+  const price = pricing(t, city.state);
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+
+  if (method === 'card') {
+    const go = await payments.start(req, { f, city, country: g.country ? g.country.name : '', t, price, cod }, baseUrl);
+    if (go.error) return rerender(go.error, 502);
+    return res.redirect(303, go.url);
+  }
 
   // Place the order on Sariee (Cash On Delivery — no card is taken).
-  const startedAt = Date.now();
-  let result;
-  try {
-    result = await sariee.checkout.action(cart.token(req), {
-      paymentId: cod.id,
-      customer: { first_name: f.first_name, last_name: f.last_name, mobile: f.mobile, email: f.email },
-      address: { street: f.street, building: f.building, city_id: f.city_id },
-    });
-  } catch (err) {
-    // Sariee's raw text (PHP errors) is for the log only, never for the customer.
-    console.error('[checkout] Sariee checkout-action failed: status %s, %s, body %s',
-      err.status, err.message, JSON.stringify(err.body || '').slice(0, 500));
-    // A 5xx can come after the order was saved (Sariee's "OrderPlacedNotification not found" crash runs after the insert),
-    // so look for it before telling the customer anything: an error here would invite a second, duplicate order.
-    const found = err.status >= 500 ? await findPlacedOrder(f, startedAt) : { id: null, error: 'not looked up (not a 5xx)' };
-    const placedId = found.id;
-    await issues.log('checkout', placedId ? 'Sariee errored but the order was saved (recovered)' : 'Checkout failed, no order was created', {
-      'Sariee status': err.status || 'no response',
-      'Sariee said': (err.body && (err.body.message || JSON.stringify(err.body.data))) || err.message,
-      'Order lookup': placedId ? 'found ' + placedId : found.error,
-      Customer: `${f.first_name} ${f.last_name}`.trim(),
-      Email: f.email, Mobile: f.mobile, City: city.name,
-      Items: t.items.map((it) => `${it.name} x${it.qty}`).join(', '),
-      Payment: method,
-    });
-    if (!placedId) {
-      return rerender('We couldn’t place your order right now. Please check your details and try again; if it keeps failing, contact us before retrying.', 502);
-    }
-    console.warn('[checkout] order %s was saved by Sariee despite the error; continuing as success', placedId);
-    result = { data: { data: { order_id: placedId } } };
-  }
-
-  const data = (result.data && result.data.data) || {};
-  const orderId = data.order_id || data.id || result.data.order_id;
-
-  // The order is already placed in Sariee and the session is only saved when this response ends, and the function has a
-  // 30 s budget: keep everything after the order short, or a timeout here would leave a full bag and invite a second order.
-  // Read the order back for a short readable number (an InstaPay customer writes it in the transfer, a bare uuid will not do)
-  // and to compare Sariee's own amount with ours.
-  let orderNumber = data.order_number;
-  let sarieeFinalCents = null;
-  if (orderId) {
-    try {
-      const d = await Promise.race([
-        sariee.store.singleOrder({ order_id: orderId }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('slow')), 3000)),
-      ]);
-      const so = d && d.data && d.data.data;
-      if (so && so.invoice_number && !orderNumber) orderNumber = `#${so.invoice_number}`;
-      if (so && Number(so.final_amount) > 0) sarieeFinalCents = Math.round(Number(so.final_amount) * 100);
-    } catch (_) { /* nothing to compare; the short id below still identifies the order */ }
-  }
-  if (!orderNumber) orderNumber = String(orderId || '').slice(0, 8).toUpperCase();
-
-  // The customer was charged our figures (shipping from the rate card). Sariee's order only carries its
-  // own shipping setting, so flag any difference: the courier collects what Sariee holds, and the store has to reconcile.
-  const price = pricing(t, city.state);
-  const sarieeShipFee = sarieeFinalCents != null ? sarieeFinalCents - Math.max(0, t.subtotal_cents - t.discount_cents) : null;
-  if (sarieeFinalCents != null && sarieeFinalCents !== price.total_cents) {
-    console.warn('[checkout] order %s: Sariee final %d vs ours %d (shipping %d, Sariee shipping %s) cents',
-      orderId, sarieeFinalCents, price.total_cents, price.shipping_cents, sarieeShipFee);
-  }
-
-  // Snapshot the order for the confirmation page (Sariee is the source of truth;
-  // this just renders the immediate thank-you without an extra round-trip).
-  const order = {
-    order_number: orderNumber,
-    payment_method: method,
-    email: f.email,
-    ship_first: f.first_name,
-    ship_last: f.last_name,
-    address: `${f.street}, Bldg ${f.building}`,
-    city: city.name,
-    postal: '',
-    country: g.country ? g.country.name : '',
-    ship_method: 'Standard',
-    promo_code: t.promo,
-    subtotal_cents: t.subtotal_cents,
-    discount_cents: t.discount_cents,
-    shipping_cents: price.shipping_cents,
-    total_cents: price.total_cents,
-    sariee_total_cents: sarieeFinalCents, // for the store email only
-    items: t.items.map((it) => ({ name: it.name, size: it.size, unit_price_cents: it.price_cents, qty: it.qty })),
-  };
-
-  // Record the Sariee order so it shows in the customer's account history.
-  try {
-    await orders.record({ sarieeOrderId: orderId, userId: req.session.userId || null, email: f.email, paymentMethod: method, firstName: f.first_name });
-  } catch (err) {
-    // Non-fatal, but the order will be missing from Admin → Orders and the customer's account history.
-    await issues.log('checkout', 'Order placed but not saved in our database', { Order: orderNumber, 'Sariee id': orderId, Email: f.email, Error: err.message });
-  }
-
-  // Confirmation to the customer and a copy to the store. They are awaited (each bounded by mailer's timeout) because
-  // Vercel freezes the function as soon as the response is sent, which would cut a fire-and-forget send short. A mail
-  // failure never fails the order, which already succeeded on Sariee. Logs instead of sending if SMTP isn't configured.
-  const baseUrl = `${req.protocol}://${req.get('host')}`;
-  const ops = (process.env.STORE_OPS_EMAIL || '').trim();
-  const [custMail, storeMail] = await Promise.all([
-    mailer.send({ to: f.email, timeoutMs: 6000, ...emails.orderConfirmation({ order, payment, baseUrl }) }),
-    ops ? mailer.send({ to: ops, timeoutMs: 6000, replyTo: f.email, ...emails.newOrderForStore({ order, phone: f.mobile, baseUrl }) }) : null,
-  ]);
-  order.emailed = !!(custMail && custMail.sent);
-  // 'not-configured' is a known state (Admin → Site settings → Email), not a failure of this order.
-  const failedMail = [['customer', f.email, custMail], ['store', ops, storeMail]].filter(([, , r]) => r && !r.sent && r.reason !== 'not-configured');
-  for (const [who, to, r] of failedMail) {
-    await issues.log('email', `Order ${orderNumber}: the ${who} email did not go out`, { To: to, 'Mail server said': r.reason, Order: orderNumber });
+  const placed = await placeOrder({
+    f, city, country: g.country ? g.country.name : '', t, price, method, cod,
+    cartToken: cart.token(req), userId: req.session.userId, baseUrl, payment,
+  });
+  if (!placed.ok) {
+    return rerender('We couldn’t place your order right now. Please check your details and try again; if it keeps failing, contact us before retrying.', 502);
   }
 
   await cart.clear(req);
   req.session.promo = '';
-  req.session.lastOrder = { id: String(orderId), order };
-  res.redirect('/order/' + encodeURIComponent(orderId));
+  req.session.lastOrder = { id: String(placed.orderId), order: placed.order };
+  res.redirect('/order/' + encodeURIComponent(placed.orderId));
+}));
+
+// Where Fawaterak sends the customer back to. The URL carries only our own random reference; whether the payment really happened
+// is asked of Fawaterak, never read from the redirect.
+router.get('/checkout/card/:ref/:outcome', ah(async (req, res) => {
+  const { ref, outcome } = req.params;
+  if (!/^[0-9a-f]{32}$/.test(ref)) return res.redirect('/cart');
+
+  if (outcome === 'fail' || outcome === 'back') {
+    await payments.restore(req);
+    flash(req, 'error', outcome === 'fail' ? 'Your card payment did not go through. You can try again or choose another payment option.' : 'Payment was cancelled. Your bag is unchanged.');
+    return res.redirect('/checkout');
+  }
+
+  const r = await payments.fulfil(ref, `${req.protocol}://${req.get('host')}`);
+  if (r.state === 'unknown') return res.redirect('/cart');
+  if (r.state === 'placed') {
+    if (r.order) req.session.lastOrder = { id: String(r.orderId), order: r.order };
+    if (req.session.pendingPay === ref) delete req.session.pendingPay;
+    return res.redirect('/order/' + encodeURIComponent(r.orderId));
+  }
+  // Not placed yet: still confirming (pending method, webhook not in), or something needs a person. The page refreshes itself
+  // for about two minutes (n counts the refreshes); after that it says we will email, so it never polls Fawaterak for days.
+  const n = Math.max(0, parseInt(req.query.n, 10) || 0);
+  const waiting = ['unpaid', 'placing', 'error'].includes(r.state) && n < 20;
+  if (r.state === 'placing' && n === 20) {
+    await issues.log('checkout', 'A card order is still being placed after two minutes — check it', { Payment: ref });
+  }
+  return res.status(waiting ? 200 : 202).render('payment-status', {
+    title: 'Confirming your payment — Auréalis', waiting, state: r.state, ref, next: n + 1,
+  });
 }));
 
 router.get('/order/:id', ah(async (req, res, next) => {

@@ -82,8 +82,18 @@
     <form method="post" action="/admin/content/payment" data-ajax data-guard class="card card-pad section" id="payments">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="card-h">
-        <div><h2 class="card-t">Payment options: InstaPay</h2><p class="card-d">Adds an InstaPay choice at checkout next to cash on delivery. When a customer picks it, a box shows the details and instructions below, and the same instructions appear on their confirmation page and in their email together with their order number and total. Sariee only knows cash on delivery, so these orders are placed there as cash on delivery: the order email to the store says "InstaPay, do not collect cash", and the Orders page and the customer’s account show InstaPay.</p></div>
+        <div><h2 class="card-t">Payment options</h2><p class="card-d">Adds an InstaPay choice at checkout next to cash on delivery. When a customer picks it, a box shows the details and instructions below, and the same instructions appear on their confirmation page and in their email together with their order number and total. Sariee only knows cash on delivery, so these orders are placed there as cash on delivery: the order email to the store says "InstaPay, do not collect cash", and the Orders page and the customer’s account show InstaPay.</p></div>
         <%- F.toggle('instapay_enabled', payment.instapay_enabled, { label: 'Offer InstaPay at checkout' }) %>
+      </div>
+      <div class="card-h" style="margin-top:6px">
+        <div><h3 class="card-t" style="font-size:1rem">Card payments (Fawaterak)</h3><p class="card-d">Adds a card choice at checkout. The customer pays on Fawaterak’s secure page and the order is only placed on Sariee once the payment is confirmed, so no unpaid orders arrive. Sariee still shows these orders as cash on delivery: the store email says &ldquo;PAID ONLINE, do not collect cash&rdquo;.</p></div>
+        <%- F.toggle('card_enabled', payment.card_enabled, { label: 'Offer card payment at checkout' }) %>
+      </div>
+      <% if (!card.configured) { %><div class="notice" style="margin-bottom:14px"><span><strong>Fawaterak is not connected yet</strong>, so the card option stays hidden at checkout even when switched on. Add <code>FAWATERAK_CLIENT_ID</code>, <code>FAWATERAK_CLIENT_SECRET</code> and <code>FAWATERAK_API_KEY</code> to the hosting environment (see <code>DEPLOY.md</code>).</span></div>
+      <% } else { %><div class="notice ok" style="margin-bottom:14px"><span>Fawaterak is connected (<strong><%= card.live ? 'live' : 'staging, test payments only' %></strong>).<%= card.dryRun ? ' Test mode: paid orders are NOT placed on Sariee.' : '' %></span></div><% } %>
+      <div class="grid g2">
+        <%- F.text('card_title', 'Name shown at checkout', payment.card_title, { max: 40 }) %>
+        <%- F.text('card_tagline', 'Short line beside it', payment.card_tagline, { max: 80, opt: true }) %>
       </div>
       <div class="grid g2">
         <%- F.text('instapay_title', 'Name shown at checkout', payment.instapay_title, { max: 40 }) %>

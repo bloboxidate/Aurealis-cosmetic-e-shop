@@ -45,6 +45,10 @@ const DEFAULTS = {
   // Checkout payment options besides cash on delivery. InstaPay orders are still placed in Sariee as cash on delivery
   // (Sariee has no other method), so the storefront marks them and tells the customer how to transfer.
   payment: {
+    // Card payments through Fawaterak (lib/payments.js). Only offered when the FAWATERAK_* credentials are also set.
+    card_enabled: false,
+    card_title: 'Card',
+    card_tagline: 'Pay online, securely',
     instapay_enabled: false,
     instapay_title: 'InstaPay',
     instapay_tagline: 'Pay by instant transfer',

@@ -66,6 +66,7 @@ const FOOT = (base) => `Questions about your order? Just reply to this email or 
 // -> { subject, text, html }. `order` is the snapshot built in routes/checkout.js; `pay` is the 'payment' content.
 function orderConfirmation({ order, payment, baseUrl }) {
   const insta = order.payment_method === 'instapay';
+  const card = order.payment_method === 'card';
   const name = order.ship_first || 'there';
   const subject = `Your Auréalis order ${order.order_number} is confirmed`;
   const html = layout({
@@ -73,13 +74,13 @@ function orderConfirmation({ order, payment, baseUrl }) {
     heading: `Thank you, ${name}.`,
     bodyHtml: `<p style="margin:0 0 14px;">Your order <strong>${esc(order.order_number)}</strong> is confirmed. We will get it ready${insta ? ' as soon as your transfer reaches us' : ' and let you know as it moves'}.</p>`
       + itemsTable(order.items) + totalsTable(order)
-      + (insta ? instapayHtml(payment, order, baseUrl) : `<p style="margin:16px 0 0;color:${MUTED};">Payment: cash on delivery. Please have the amount ready for the courier.</p>`)
+      + (insta ? instapayHtml(payment, order, baseUrl) : card ? `<p style="margin:16px 0 0;color:${MUTED};">Payment: paid online by card. There is nothing to pay on delivery.</p>` : `<p style="margin:16px 0 0;color:${MUTED};">Payment: cash on delivery. Please have the amount ready for the courier.</p>`)
       + `<p style="margin:18px 0 4px;font-weight:bold;">Delivering to</p><p style="margin:0;color:${MUTED};">${esc(`${order.ship_first || ''} ${order.ship_last || ''}`.trim())}<br>${esc(addressLine(order))}</p>`,
     footer: FOOT(baseUrl),
   });
   const text = `Thank you, ${name}!\n\nYour order ${order.order_number} is confirmed.\n\n${itemsText(order.items)}\n\n`
     + `Subtotal: ${money(order.subtotal_cents)}\n${order.discount_cents > 0 ? `Discount: -${money(order.discount_cents)}\n` : ''}Shipping: ${order.shipping_cents > 0 ? money(order.shipping_cents) : 'Free'}\nTotal: ${money(order.total_cents)}\n\n`
-    + (insta ? instapayText(payment, order) + '\n\n' : 'Payment: cash on delivery. Please have the amount ready for the courier.\n\n')
+    + (insta ? instapayText(payment, order) + '\n\n' : card ? 'Payment: paid online by card. There is nothing to pay on delivery.\n\n' : 'Payment: cash on delivery. Please have the amount ready for the courier.\n\n')
     + `Delivering to: ${addressLine(order)}\n\nQuestions? Just reply to this email.`;
   return { subject, text, html };
 }
@@ -111,19 +112,22 @@ function mismatchNote(order) {
 
 function newOrderForStore({ order, phone, baseUrl }) {
   const insta = order.payment_method === 'instapay';
+  const card = order.payment_method === 'card';
+  const method = insta ? 'InstaPay' : card ? 'Card (paid online)' : 'Cash on delivery';
   const diff = mismatchNote(order);
-  const subject = `${insta ? '[INSTAPAY - awaiting transfer] ' : ''}New order ${order.order_number} - ${money(order.total_cents)}`;
+  const subject = `${insta ? '[INSTAPAY - awaiting transfer] ' : ''}${card ? '[PAID ONLINE] ' : ''}New order ${order.order_number} - ${money(order.total_cents)}`;
   const html = layout({
     preheader: `${order.ship_first || ''} ${order.ship_last || ''} placed an order for ${money(order.total_cents)}.`,
     heading: `New order ${order.order_number}`,
     bodyHtml: (diff ? `<p style="margin:0 0 14px;padding:12px 14px;background:#fdecd9;border-radius:10px;"><strong>${esc(diff)}</strong></p>` : '')
       + (insta ? `<p style="margin:0 0 14px;padding:12px 14px;background:#fdecd9;border-radius:10px;"><strong>Paid by InstaPay.</strong> Sariee shows this order as Cash On Delivery: do not collect cash. Wait for a transfer of <strong>${money(order.total_cents)}</strong> with reference <strong>${esc(order.order_number)}</strong>.</p>` : '')
-      + `<table role="presentation" cellpadding="0" cellspacing="0" width="100%">${row('Customer', esc(`${order.ship_first || ''} ${order.ship_last || ''}`.trim()))}${row('Email', esc(order.email))}${row('Mobile', esc(phone || ''))}${row('Address', esc(addressLine(order)))}${row('Payment', insta ? 'InstaPay' : 'Cash on delivery')}</table>`
+      + (card ? `<p style="margin:0 0 14px;padding:12px 14px;background:#e3f1e8;border-radius:10px;"><strong>Paid online by card (${money(order.total_cents)}).</strong> Sariee shows this order as Cash On Delivery: do not collect cash.</p>` : '')
+      + `<table role="presentation" cellpadding="0" cellspacing="0" width="100%">${row('Customer', esc(`${order.ship_first || ''} ${order.ship_last || ''}`.trim()))}${row('Email', esc(order.email))}${row('Mobile', esc(phone || ''))}${row('Address', esc(addressLine(order)))}${row('Payment', method)}</table>`
       + itemsTable(order.items) + totalsTable(order),
     footer: `Open it in Sariee to prepare and ship. Sent automatically by ${esc(baseUrl)}.`,
   });
-  const text = `${diff ? diff + '\n\n' : ''}${insta ? 'PAID BY INSTAPAY - Sariee shows Cash On Delivery, do not collect cash. Wait for a transfer of ' + money(order.total_cents) + ' with reference ' + order.order_number + '.\n\n' : ''}`
-    + `New order ${order.order_number}\n\nCustomer: ${order.ship_first || ''} ${order.ship_last || ''}\nEmail: ${order.email}\nMobile: ${phone || ''}\nAddress: ${addressLine(order)}\nPayment: ${insta ? 'InstaPay' : 'Cash on delivery'}\n\n${itemsText(order.items)}\n\nTotal: ${money(order.total_cents)}`;
+  const text = `${diff ? diff + '\n\n' : ''}${insta ? 'PAID BY INSTAPAY - Sariee shows Cash On Delivery, do not collect cash. Wait for a transfer of ' + money(order.total_cents) + ' with reference ' + order.order_number + '.\n\n' : ''}${card ? 'PAID ONLINE BY CARD (' + money(order.total_cents) + ') - Sariee shows Cash On Delivery, do not collect cash.\n\n' : ''}`
+    + `New order ${order.order_number}\n\nCustomer: ${order.ship_first || ''} ${order.ship_last || ''}\nEmail: ${order.email}\nMobile: ${phone || ''}\nAddress: ${addressLine(order)}\nPayment: ${method}\n\n${itemsText(order.items)}\n\nTotal: ${money(order.total_cents)}`;
   return { subject, text, html };
 }
 

@@ -133,3 +133,22 @@ CREATE INDEX IF NOT EXISTS idx_reviews_product ON reviews(sariee_product_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_approved ON reviews(sariee_product_id, is_approved);
 
 CREATE INDEX IF NOT EXISTS idx_subcategories_cat ON subcategories(category_id);
+
+-- Online card payments (Fawaterak). A row is written when the customer is sent to pay and holds everything needed to place the
+-- Sariee order once payment is confirmed (the webhook has no session). state: awaiting | placing | placed | unplaced | failed | abandoned.
+CREATE TABLE IF NOT EXISTS pending_payments (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref             TEXT NOT NULL UNIQUE,
+  state           TEXT NOT NULL DEFAULT 'awaiting',
+  intent_key      TEXT NOT NULL DEFAULT '',
+  total_cents     INTEGER NOT NULL DEFAULT 0,
+  user_id         INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  cart_token      TEXT NOT NULL DEFAULT '',
+  cart_snapshot   TEXT NOT NULL DEFAULT '',
+  form            TEXT NOT NULL DEFAULT '{}',
+  snapshot        TEXT NOT NULL DEFAULT '{}',
+  sariee_order_id TEXT NOT NULL DEFAULT '',
+  created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_pending_payments_intent ON pending_payments(intent_key);

@@ -52,6 +52,9 @@ app.use(helmet({
       scriptSrcAttr: ["'unsafe-inline'"],
       imgSrc: ["'self'", 'data:', 'https:'],
       connectSrc: ["'self'", 'https://vitals.vercel-insights.com'],
+      // Chrome also checks form-action on the redirect that follows a form POST: POST /checkout answers a card order with a redirect to
+      // Fawaterak's hosted payment page, which is blocked unless its origin is listed here.
+      formAction: ["'self'", require('./lib/fawaterak').origin()],
       // The ambient-sound track the admin uploads lives in Supabase Storage (see routes/admin.js), so <audio> may load from there.
       mediaSrc: ["'self'", ...supabaseOrigin()],
       // helmet's default adds `upgrade-insecure-requests`. On the https production site that's harmless, but
@@ -118,6 +121,9 @@ function ready() {
   return readyPromise;
 }
 app.use((req, res, next) => { ready().then(() => next()).catch(next); });
+
+// Payment webhooks: before the session, they carry no cookie (see routes/webhooks.js).
+app.use('/', require('./routes/webhooks'));
 
 // Sessions (persisted in the active database)
 app.use(session({

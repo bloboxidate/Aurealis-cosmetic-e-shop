@@ -64,9 +64,15 @@
       <div>
         <div style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#a8501f;font-weight:700;margin-bottom:12px">Payment</div>
         <label class="pay-opt">
-          <span><input type="radio" name="payment_method" value="cod" <%= values.payment_method === 'instapay' && payment.instapay_enabled ? '' : 'checked' %> style="margin-right:10px"><%= codName %></span>
+          <span><input type="radio" name="payment_method" value="cod" <%= (values.payment_method === 'instapay' && payment.instapay_enabled) || (values.payment_method === 'card' && cardOn) ? '' : 'checked' %> style="margin-right:10px"><%= codName %></span>
           <span style="color:#6b6357">Pay on delivery</span>
         </label>
+        <% if (cardOn) { %>
+        <label class="pay-opt">
+          <span><input type="radio" name="payment_method" value="card" <%= values.payment_method === 'card' ? 'checked' : '' %> style="margin-right:10px"><%= payment.card_title %></span>
+          <span style="color:#6b6357"><%= payment.card_tagline %></span>
+        </label>
+        <% } %>
         <% if (payment.instapay_enabled) { %>
         <label class="pay-opt">
           <span><input type="radio" name="payment_method" value="instapay" <%= values.payment_method === 'instapay' ? 'checked' : '' %> id="pay-instapay" aria-controls="instapay-box" style="margin-right:10px"><%= payment.instapay_title %></span>
@@ -125,7 +131,7 @@
 (function () {
   var box = document.getElementById('instapay-box');
   var radios = document.querySelectorAll('input[name="payment_method"]');
-  function sync() { var on = document.getElementById('pay-instapay').checked; box.classList.toggle('is-open', on); }
+  function sync() { var ip = document.getElementById('pay-instapay'); var on = !!(ip && ip.checked); box.classList.toggle('is-open', on); }
   if (box) {
     Array.prototype.forEach.call(radios, function (r) { r.addEventListener('change', sync); });
     sync();

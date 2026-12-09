@@ -21,11 +21,11 @@
       <div>Orders placed through the website will appear here.</div>
     </div>
   <% } %>
-  <% list.forEach(function (it) { var o = it.o, r = it.row; var num = o ? o.number : String(r.sariee_order_id).slice(0, 8).toUpperCase(); var insta = r.payment_method === 'instapay'; %>
+  <% list.forEach(function (it) { var o = it.o, r = it.row; var num = o ? o.number : String(r.sariee_order_id).slice(0, 8).toUpperCase(); var insta = r.payment_method === 'instapay'; var card = r.payment_method === 'card'; %>
     <article class="card rev">
       <div class="row wrap between">
         <div>
-          <div class="strong">Order <%= num %> <% if (insta) { %><span class="pill warn">InstaPay</span><% } %></div>
+          <div class="strong">Order <%= num %> <% if (insta) { %><span class="pill warn">InstaPay</span><% } %><% if (card) { %><span class="pill ok">Paid by card</span><% } %></div>
           <div class="muted small"><%= r.first_name ? r.first_name + ' · ' : '' %><%= r.email %> · <%= o && o.date ? o.date : when(r.created_at) %></div>
         </div>
         <div style="text-align:right">

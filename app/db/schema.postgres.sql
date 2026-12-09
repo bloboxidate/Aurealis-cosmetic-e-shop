@@ -99,6 +99,25 @@ CREATE TABLE IF NOT EXISTS cancellation_requests (
 );
 CREATE INDEX IF NOT EXISTS idx_cancellation_requests_order ON cancellation_requests(sariee_order_id);
 
+-- Online card payments (Fawaterak). A row is written when the customer is sent to pay and holds everything needed to place the
+-- Sariee order once payment is confirmed (the webhook has no session). state: awaiting | placing | placed | unplaced | failed | abandoned.
+CREATE TABLE IF NOT EXISTS pending_payments (
+  id              integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  ref             text NOT NULL UNIQUE,
+  state           text NOT NULL DEFAULT 'awaiting',
+  intent_key      text NOT NULL DEFAULT '',
+  total_cents     integer NOT NULL DEFAULT 0,
+  user_id         integer REFERENCES users(id) ON DELETE SET NULL,
+  cart_token      text NOT NULL DEFAULT '',
+  cart_snapshot   text NOT NULL DEFAULT '',
+  form            text NOT NULL DEFAULT '{}',
+  snapshot        text NOT NULL DEFAULT '{}',
+  sariee_order_id text NOT NULL DEFAULT '',
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_pending_payments_intent ON pending_payments(intent_key);
+
 -- Password reset tokens (local accounts only — Sariee's customer auth is a
 -- separate, unused system; this site's login is entirely local).
 CREATE TABLE IF NOT EXISTS password_resets (

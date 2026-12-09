@@ -123,10 +123,23 @@ rate limit or auth. The storefront talks to Sariee only server-side through `lib
 
 ## Sariee checkout crash after the order is saved (2026-10-24)
 - Sariee's `checkout-action` can answer 500 `Class "Modules\Frontend\Traits\Checkout\OrderPlacedNotification" not found` **after** it saved the order.
-  `routes/checkout.js` `findPlacedOrder()` looks the order up in the company sales list (`get-api-company-sales`, by customer name + time) on any 5xx
+  `lib/placeOrder.js` `findPlacedOrder()` (moved out of `routes/checkout.js`) looks the order up in the company sales list (`get-api-company-sales`, by customer name + time) on any 5xx
   and continues as a success; otherwise the customer sees a generic message. Never show Sariee's raw error text, and don't tell customers to just retry.
 
 ## Admin → Problems (added 2026-10-24)
 - `lib/issues.js` keeps the newest 100 failures (failed/recovered checkouts with Sariee's raw answer and the customer's contact details, emails that did not go out,
   unexpected 500s from `server.js`) in content key `issues`, shown at `/admin/problems` (sidebar badge = count; "Clear all" empties it). No table, same pattern as `lib/activity.js`.
   `issues.log()` never throws and must be **awaited** on Vercel. Put new failure points through it; keep details to short flat facts. Entries hold customer PII: admin-only, never render them publicly.
+
+## Card payments / Fawaterak (added 2026-12-09)
+- **Pay first, then order.** Sariee orders cannot be cancelled, so a card order is placed only after Fawaterak confirms payment. `lib/payments.js`
+  `fulfil(ref)` is the single place that does it, called from both the customer's return (`GET /checkout/card/:ref/:outcome`) and the paid webhook
+  (`routes/webhooks.js`); the claim is one conditional `UPDATE pending_payments ... WHERE state IN ('awaiting','abandoned')`, so it works across serverless
+  instances. Never place a card order from a redirect or webhook body alone: payment status and amount are re-read with `getTransactionData`.
+- **State lives in `pending_payments`** (both schema files), because the webhook has no session. The customer's Sariee cart token + snapshot move into the row when
+  payment starts and the session gets a fresh bag; `payments.restore()` hands them back (on `/cart`, `/checkout`, fail/back returns) if payment was not completed.
+- **Paid but not placed** (`unplaced`) is logged loudly in Admin → Problems and is never retried automatically (a retry could duplicate an order Sariee already saved).
+- **CSP `form-action` must list Fawaterak's origin** (`server.js`): Chrome checks it on the redirect after the checkout form POST. Test with a real browser click.
+- **The webhook is mounted before the session** and has no CSRF/sameOrigin (cross-site by design); its HMAC (vendor API key) is the credential.
+- Sariee shows card orders as cash on delivery, like InstaPay: the store email says "PAID ONLINE, do not collect cash". `FAWATERAK_DRY_RUN=1` stops before `checkout-action` for staging tests.
+- Shared order placement (Sariee call, post-save crash recovery, record, emails) is `lib/placeOrder.js`; COD/InstaPay and card both use it.

@@ -88,6 +88,22 @@ working locally.
 **Email deliverability:** in the DNS of the domain, GoDaddy's mail setup normally adds the SPF record for you; also turn on DKIM in the GoDaddy/Microsoft email settings, or customers' providers may send order emails to spam.
 | `SARIEE_LOGIN_EMAIL`, `SARIEE_LOGIN_PASSWORD` | Sariee company-portal login, used only for Sariee's company-portal API. (Or set `SARIEE_API_BEARER_TOKEN` instead of the pair.) The app's own admin UI doesn't need them |
 
+**Card payments (Fawaterak)** — optional; without these the card option stays hidden:
+
+| Variable | Value |
+|---|---|
+| `FAWATERAK_ENV` | `staging` (test payments, `staging.fawaterk.com`) or `live` (`app.fawaterk.com`). Default `staging` |
+| `FAWATERAK_CLIENT_ID`, `FAWATERAK_CLIENT_SECRET` | Fawaterak dashboard → Integrations → OAuth client credentials. Secrets |
+| `FAWATERAK_API_KEY` | The vendor API key (a different value). Signs the paid webhook. Secret |
+| `FAWATERAK_DRY_RUN` | `1` while testing on staging: the payment is verified but **no Sariee order is placed** (Sariee orders are real and cannot be cancelled). Remove it to go live |
+
+Then switch it on in Admin → Site settings → Payment options. The paid webhook URL is sent with every payment
+(`https://YOUR-DOMAIN/webhooks/fawaterak/paid`), so no dashboard webhook setting is required. A card order is only placed on Sariee after
+Fawaterak confirms the payment; if that confirmation arrives but Sariee refuses the order, **Admin → Problems** shows
+"CARD PAID BUT NO ORDER WAS PLACED" with the customer's details: place it by hand or refund it in Fawaterak. Delayed methods the hosted
+page may offer (Fawry, Aman, Masary) place the order when the payment arrives, which can be days later: turn those methods off in the
+Fawaterak dashboard if you do not want that. Card payments need the new `pending_payments` table: re-run `npm run seed` against the production database (section 6) before switching card on, because the schema file is not bundled into the Vercel function. `FAWATERAK_DRY_RUN` is ignored when `FAWATERAK_ENV=live`.
+
 **Optional tuning**: `SARIEE_TIMEOUT_MS` (default 20000), `SARIEE_DEFAULT_COUNTRY`
 (default `Egypt`), `CATALOG_CACHE_MS` (default 60000), `GEO_CACHE_MS` (default 3600000).
 
