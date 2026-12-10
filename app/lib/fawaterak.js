@@ -1,7 +1,7 @@
 // Fawaterak (API v3) client: hosted-checkout card payments.
 //
 // Auth is OAuth client credentials (Bearer on /api/v3/*). The webhook signature is signed with the separate *vendor API key*.
-// Env: FAWATERAK_ENV (staging | live, default staging), FAWATERAK_CLIENT_ID, FAWATERAK_CLIENT_SECRET, FAWATERAK_API_KEY
+// Env: FAWATERAK_ENV (live by default; set to staging to use staging.fawaterk.com), FAWATERAK_CLIENT_ID, FAWATERAK_CLIENT_SECRET, FAWATERAK_API_KEY
 // (provider key), optional FAWATERAK_HASH_KEY (hash API key; either may sign webhooks).
 // Every call is bounded by a timeout; errors carry only short, safe text (never the secrets).
 const crypto = require('crypto');
@@ -12,8 +12,11 @@ const TIMEOUT_MS = 10000;
 function base() {
   // FAWATERAK_BASE_URL is only for pointing tests at a local stand-in; leave it unset in staging and production.
   if (process.env.FAWATERAK_BASE_URL) return process.env.FAWATERAK_BASE_URL.replace(/\/+$/, '');
-  return process.env.FAWATERAK_ENV === 'live' ? BASES.live : BASES.staging;
+  // Live unless FAWATERAK_ENV is explicitly 'staging'.
+  return process.env.FAWATERAK_ENV === 'staging' ? BASES.staging : BASES.live;
 }
+
+function isLive() { return base() === BASES.live; }
 
 // The origin the customer is sent to (the hosted page): needed for the CSP form-action list in server.js.
 function origin() { return base(); }
@@ -31,7 +34,7 @@ function configured() {
 
 // Skip placing the Sariee order after a verified payment (staging tests): a Sariee order is real and cannot be cancelled.
 // Never on the live environment: there a dry run would take real money and place no order.
-function dryRun() { return process.env.FAWATERAK_DRY_RUN === '1' && process.env.FAWATERAK_ENV !== 'live'; }
+function dryRun() { return process.env.FAWATERAK_DRY_RUN === '1' && !isLive(); }
 
 async function request(method, path, { body, token, form } = {}) {
   const headers = { Accept: 'application/json' };
@@ -54,9 +57,21 @@ async function request(method, path, { body, token, form } = {}) {
 let cached = null;
 async function accessToken(force) {
   if (!force && cached && cached.exp > Date.now() + 30000) return cached.token;
-  const d = await request('POST', '/oauth/token', {
-    form: { grant_type: 'client_credentials', client_id: process.env.FAWATERAK_CLIENT_ID, client_secret: process.env.FAWATERAK_CLIENT_SECRET },
-  });
+  // Trimmed: a value pasted into Vercel with a trailing space or line break looks right in the dashboard but is rejected as a bad client.
+  const clientId = String(process.env.FAWATERAK_CLIENT_ID || '').trim();
+  const clientSecret = String(process.env.FAWATERAK_CLIENT_SECRET || '').trim();
+  let d;
+  try {
+    d = await request('POST', '/oauth/token', { form: { grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret } });
+  } catch (err) {
+    // Say which server was called and what shape the credentials had (never the values), so a rejected login can be traced
+    // to the wrong environment or a mangled env var from Admin -> Problems alone.
+    if (err.status) {
+      const raw = (n) => String(process.env[n] == null ? '' : process.env[n]);
+      err.message += ` [host=${new URL(base()).host} env=${process.env.FAWATERAK_ENV || '(unset)'} idLen=${clientId.length}(raw ${raw('FAWATERAK_CLIENT_ID').length}) secretLen=${clientSecret.length}(raw ${raw('FAWATERAK_CLIENT_SECRET').length}) baseUrlOverride=${!!process.env.FAWATERAK_BASE_URL}]`;
+    }
+    throw err;
+  }
   if (!d || !d.access_token) throw new Error('Fawaterak did not return an access token');
   cached = { token: d.access_token, exp: Date.now() + (Number(d.expires_in) || 3600) * 1000 };
   return cached.token;
@@ -130,4 +145,4 @@ function webhookValid(b) {
   return ok;
 }
 
-module.exports = { configured, dryRun, origin, createTransaction, transactionData, webhookValid };
+module.exports = { configured, dryRun, isLive, origin, createTransaction, transactionData, webhookValid };

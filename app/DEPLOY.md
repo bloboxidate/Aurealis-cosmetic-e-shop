@@ -92,7 +92,7 @@ working locally.
 
 | Variable | Value |
 |---|---|
-| `FAWATERAK_ENV` | `staging` (test payments, `staging.fawaterk.com`) or `live` (`app.fawaterk.com`). Default `staging` |
+| `FAWATERAK_ENV` | `live` (real payments, `app.fawaterk.com`) is the default, also when unset. `staging` (`staging.fawaterk.com`) is only for testing with staging credentials |
 | `FAWATERAK_CLIENT_ID`, `FAWATERAK_CLIENT_SECRET` | Fawaterak dashboard → Integrations → OAuth client credentials. Secrets |
 | `FAWATERAK_API_KEY` | The provider / vendor API key (a different value from the OAuth client). Signs the paid webhook. Secret |
 | `FAWATERAK_HASH_KEY` | Optional: the hash API key. Either key is accepted for the webhook signature, so set the one(s) your dashboard shows. Secret |
@@ -103,7 +103,7 @@ Then switch it on in Admin → Site settings → Payment options. The paid webho
 Fawaterak confirms the payment; if that confirmation arrives but Sariee refuses the order, **Admin → Problems** shows
 "CARD PAID BUT NO ORDER WAS PLACED" with the customer's details: place it by hand or refund it in Fawaterak. Delayed methods the hosted
 page may offer (Fawry, Aman, Masary) place the order when the payment arrives, which can be days later: turn those methods off in the
-Fawaterak dashboard if you do not want that. Card payments need the new `pending_payments` table: re-run `npm run seed` against the production database (section 6) before switching card on, because the schema file is not bundled into the Vercel function. `FAWATERAK_DRY_RUN` is ignored when `FAWATERAK_ENV=live`.
+Fawaterak dashboard if you do not want that. Card payments need the new `pending_payments` table: re-run `npm run seed` against the production database (section 6) before switching card on, because the schema file is not bundled into the Vercel function. `FAWATERAK_DRY_RUN` is ignored on live.
 
 **Optional tuning**: `SARIEE_TIMEOUT_MS` (default 20000), `SARIEE_DEFAULT_COUNTRY`
 (default `Egypt`), `CATALOG_CACHE_MS` (default 60000), `GEO_CACHE_MS` (default 3600000).

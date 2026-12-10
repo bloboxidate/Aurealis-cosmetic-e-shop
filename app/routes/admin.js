@@ -305,7 +305,7 @@ router.get('/homepage', ah(async (req, res) => {
 
 router.get('/settings', ah(async (req, res) => {
   const [site, announcement, payment] = await Promise.all([content.get('site'), content.get('announcement'), content.get('payment')]);
-  res.render('admin/settings', { title: 'Site settings — Admin', adminActive: 'settings', site, announcement, payment, card: { configured: fawaterak.configured(), live: process.env.FAWATERAK_ENV === 'live', dryRun: fawaterak.dryRun() }, mail: mailer.status(), storageOn: storage.isConfigured(), audioMax: 4 });
+  res.render('admin/settings', { title: 'Site settings — Admin', adminActive: 'settings', site, announcement, payment, card: { configured: fawaterak.configured(), live: fawaterak.isLive(), dryRun: fawaterak.dryRun() }, mail: mailer.status(), storageOn: storage.isConfigured(), audioMax: 4 });
 }));
 
 router.get('/pages', ah(async (req, res) => {
