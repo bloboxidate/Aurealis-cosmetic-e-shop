@@ -115,6 +115,7 @@ async function placeOrder({ f, city, country, t, price, method, cod, cartToken, 
     shipping_cents: price.shipping_cents,
     total_cents: price.total_cents,
     sariee_total_cents: sarieeFinalCents, // for the store email only
+    gift_note: String(f.gift_note || '').slice(0, 200), // store email only
     items: t.items.map((it) => ({ name: it.name, size: it.size, unit_price_cents: it.price_cents, qty: it.qty })),
   };
 

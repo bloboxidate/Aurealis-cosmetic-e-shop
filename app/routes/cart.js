@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const cart = require('../lib/scart'); // Sariee-backed cart
+const shipping = require('../lib/shipping');
+const Products = require('../lib/catalog');
 const ah = require('../lib/ah');
 const { flash } = require('../middleware/auth');
 const { sameOrigin } = require('../middleware/same-origin');
@@ -10,12 +12,25 @@ function wantsJson(req) {
   return req.xhr || (req.headers.accept || '').includes('application/json');
 }
 
+// One product the bag does not hold yet, offered under the lines: the Brunisse serum when the shop has it (the audit's suggestion),
+// else a bestseller, else the first open product. Never throws: no suggestion is fine.
+async function bagSuggestion(items) {
+  try {
+    const inBag = new Set(items.map((i) => i.slug).filter(Boolean));
+    const open = (await Products.all()).filter((p) => p.is_active !== false && !inBag.has(p.slug));
+    return open.find((p) => /brunisse/i.test(p.name)) || open.find((p) => p.is_bestseller) || open[0] || null;
+  } catch (_) { return null; }
+}
+
 // View cart
 router.get('/cart', ah(async (req, res) => {
   const promo = req.session.promo || '';
   const t = await cart.totals(req, { promoCode: promo });
+  const hasItems = !!(t.items && t.items.length);
   res.render('cart', {
     title: 'Your Bag — Auréalis',
+    shipFrom: hasItems ? shipping.range(shipping.cartWeightKg(t.items)) : null,
+    suggestion: hasItems ? await bagSuggestion(t.items) : null,
     ...t,
     promoCode: promo,
     promoError: req.session.promoError || null,

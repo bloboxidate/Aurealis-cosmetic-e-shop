@@ -22,7 +22,7 @@ const SCHEMA = {
     story_quote: area(420, true), story_link: text(40, true),
     ritual_eyebrow: text(40, true), ritual_title: text(100, true), ritual_hint: text(40, true),
   },
-  site: { intro_enabled: bool(), intro_tagline: text(60, true), sound_default: bool(), hero_video_enabled: bool() },
+  site: { intro_enabled: bool(), intro_tagline: text(60, true), sound_default: bool(), hero_video_enabled: bool(), whatsapp: text(30), delivery_note: text(120) },
   payment: { card_enabled: bool(), card_title: text(40, true), card_tagline: text(80), instapay_enabled: bool(), instapay_title: text(40, true), instapay_tagline: text(80), instapay_handle: text(120), instapay_name: text(80), instapay_bank: text(80), instapay_instructions: rich(3000) },
   announcement: { enabled: bool(), text: text(160), link_label: text(40), link_url: url(300) },
   about: { eyebrow: text(80), title: text(160), body: rich(8000) },

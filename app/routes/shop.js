@@ -42,7 +42,7 @@ router.get('/', ah(async (req, res) => {
   let heroVideo = null;
   try { const m = require('../public/media/hero-loop.json'); if (m && m.file && m.source === home.hero_image && (res.locals.site || {}).hero_video_enabled !== false) heroVideo = m; } catch (_) { /* no video rendered */ }
   await markWishlisted(req, bestsellers);
-  res.render('home', { title: 'Auréalis — Born of the aurora', bestsellers, allProducts, home, about, voices, heroVideo });
+  res.render('home', { title: 'Auréalis — Skincare inspired by the northern lights', bestsellers, allProducts, home, about, voices, heroVideo });
 }));
 
 // Shop / catalog, filtered by ?category=<slug> and ?sub=<slug>
@@ -95,7 +95,8 @@ router.get('/shop', ah(async (req, res) => {
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   await markWishlisted(req, paged);
   res.render('shop', {
-    title: (catObj ? catObj.name : 'Shop') + ' — Auréalis',
+    title: (catObj ? catObj.name + ' skincare' : 'Shop skincare') + ' — Auréalis',
+    description: 'Shop Auréalis ' + (catObj ? catObj.name.toLowerCase() + ' skincare' : 'skincare') + ': cleansers, serums and moisturisers delivered across Egypt. Pay by card, InstaPay or cash on delivery.',
     products: paged,
     category,
     heading: catObj ? catObj.name : (shopContent.title || 'All Products'),
@@ -148,6 +149,13 @@ router.get('/product/:slug', ah(async (req, res, next) => {
 
   res.render('product', {
     title: product.name + ' — Auréalis',
+    // First paragraph of the product text (plain text from Sariee), cut at a word boundary: the search-result snippet.
+    description: (() => {
+      const first = String(product.description || '').split(/\r?\n\s*\r?\n/)[0].replace(/\s+/g, ' ').trim();
+      if (!first) return '';
+      return first.length <= 155 ? first : first.slice(0, 152).replace(/\s+\S*$/, '') + '…';
+    })(),
+    ogImage: images[0] && images[0].url,
     product,
     images,
     related,

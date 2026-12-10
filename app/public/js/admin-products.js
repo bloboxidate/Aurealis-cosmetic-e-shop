@@ -184,6 +184,7 @@
     $('#pd-view').href = '/product/' + encodeURIComponent(p.slug);
     $('#pd-visible').checked = !p.hidden; $('#pd-featured').checked = p.featured; $('#pd-bestseller').checked = p.bestseller;
     $('#pd-badge').value = p.extras.badge || '';
+    [['size', '#pd-size'], ['benefit', '#pd-benefit'], ['skin_type', '#pd-skin'], ['bundle_contents', '#pd-bundle'], ['bundle_savings', '#pd-save']].forEach(function (m) { $(m[1]).value = p.extras[m[0]] || ''; });
     [['details', '#pd-details'], ['how_to_use', '#pd-how'], ['ingredients', '#pd-ing']].forEach(function (m) {
       var ta = $(m[1]); ta.value = p.extras[m[0]] || ''; ta.placeholder = p.sariee[m[0]] ? snip(p.sariee[m[0]]) : 'Nothing from Sariee yet — write it here.';
     });
@@ -218,6 +219,7 @@
     });
     var extra = new URLSearchParams();
     extra.append('badge', $('#pd-badge').value); extra.append('details', $('#pd-details').value); extra.append('how_to_use', $('#pd-how').value); extra.append('ingredients', $('#pd-ing').value);
+    extra.append('size', $('#pd-size').value); extra.append('benefit', $('#pd-benefit').value); extra.append('skin_type', $('#pd-skin').value); extra.append('bundle_contents', $('#pd-bundle').value); extra.append('bundle_savings', $('#pd-save').value);
     var id = encodeURIComponent(p.id);
     U.post('/admin/products/' + id, place).then(function (a) {
       if (!a.ok) throw new Error(a.message || 'Could not save the product.');
@@ -226,7 +228,7 @@
       btn.classList.remove('is-busy');
       if (!b.ok) throw new Error(b.message || 'Could not save the text.');
       p.hidden = !$('#pd-visible').checked; p.featured = $('#pd-featured').checked; p.bestseller = $('#pd-bestseller').checked; p.cats = newCats;
-      p.extras = { badge: $('#pd-badge').value.trim(), details: $('#pd-details').value.trim(), how_to_use: $('#pd-how').value.trim(), ingredients: $('#pd-ing').value.trim() };
+      p.extras = { badge: $('#pd-badge').value.trim(), details: $('#pd-details').value.trim(), how_to_use: $('#pd-how').value.trim(), ingredients: $('#pd-ing').value.trim(), size: $('#pd-size').value.trim(), benefit: $('#pd-benefit').value.trim(), skin_type: $('#pd-skin').value.trim(), bundle_contents: $('#pd-bundle').value.trim(), bundle_savings: $('#pd-save').value.trim() };
       render(); closeDrawer(); U.toast('Saved ' + p.name + '.');
     }).catch(function (err) { btn.classList.remove('is-busy'); U.toast(err.message || 'Network problem — nothing was saved.', 'error'); });
   });

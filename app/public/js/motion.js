@@ -88,36 +88,6 @@
     }, { passive: true });
   }
 
-  function initCursor() {
-    var editorial = !/^\/(cart|checkout|account|login|signup|forgot|reset|order|wishlist)/.test(location.pathname);
-    if (!FINE || !editorial) return;
-    var el = document.createElement('div');
-    el.className = 'au-cursor'; el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = '<b><span></span></b>';
-    document.body.appendChild(el);
-    var label = el.querySelector('span');
-    var x = gsap.quickTo(el, 'x', { duration: 0.28, ease: 'power3.out' });
-    var y = gsap.quickTo(el, 'y', { duration: 0.28, ease: 'power3.out' });
-    var shown = false;
-    function setState(t) {
-      var lab = t && t.closest('[data-cursor]');
-      var card = t && t.closest('.product-card-media, .prod-strip-item, .pdp-main');
-      var link = t && t.closest('a, button, summary, label, select, .pdp-thumb');
-      var text = lab ? lab.getAttribute('data-cursor') : (card && !t.closest('.pdp-arrow, button') ? (card.closest('.pdp-main') ? 'Zoom' : 'View') : '');
-      label.textContent = text || '';
-      el.classList.toggle('is-label', !!text);
-      el.classList.toggle('is-link', !text && !!link);
-    }
-    document.addEventListener('pointermove', function (e) {
-      if (!shown) { shown = true; gsap.set(el, { x: e.clientX, y: e.clientY }); gsap.to(el, { opacity: 1, duration: 0.4 }); }
-      x(e.clientX); y(e.clientY);
-      setState(e.target);
-    }, { passive: true });
-    document.addEventListener('pointerdown', function () { el.classList.add('is-down'); });
-    document.addEventListener('pointerup', function () { el.classList.remove('is-down'); });
-    document.documentElement.addEventListener('pointerleave', function () { shown = false; gsap.to(el, { opacity: 0, duration: 0.3 }); });
-  }
-
   /* ------------------------------------------------------------------
    * Scroll choreography: each reveal plays once, as the element enters.
    *   [data-m="rise"]            fade + short rise
@@ -360,7 +330,7 @@
       initBackdrop();
       initHeader();
       performance.mark('au:smooth');
-      queue.push({ p: 30, fn: footerScene }, { p: 50, fn: initSpotlight }, { p: 55, fn: initCursor }, { p: 56, fn: initMagnet }, { p: 90, fn: initReveals });
+      queue.push({ p: 30, fn: footerScene }, { p: 50, fn: initSpotlight }, { p: 56, fn: initMagnet }, { p: 90, fn: initReveals });
       queue.map(function (q, i) { q.i = i; return q; })
         .sort(function (a, b) { return a.p - b.p || a.i - b.i; })
         .forEach(function (q) { q.fn(); });

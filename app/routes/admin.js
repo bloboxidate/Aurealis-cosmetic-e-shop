@@ -115,7 +115,9 @@ router.get('/products', ah(async (req, res) => {
     id: String(p.id), name: p.name, slug: p.slug, subtitle: p.subtitle, price: p.price_cents, image: p.image_url, stock: p.stock,
     hidden: !!p.is_hidden, featured: !!p.is_featured, bestseller: !!p.is_bestseller,
     cats: p.categories.map((c) => ({ c: c.category_slug, s: c.subcategory_slug || '' })),
-    extras: { details: (p.extras && p.extras.details) || '', how_to_use: (p.extras && p.extras.how_to_use) || '', ingredients: (p.extras && p.extras.ingredients) || '', badge: (p.extras && p.extras.badge) || '' },
+    extras: { details: (p.extras && p.extras.details) || '', how_to_use: (p.extras && p.extras.how_to_use) || '', ingredients: (p.extras && p.extras.ingredients) || '', badge: (p.extras && p.extras.badge) || '',
+      size: (p.extras && p.extras.size) || '', benefit: (p.extras && p.extras.benefit) || '', skin_type: (p.extras && p.extras.skin_type) || '',
+      bundle_contents: (p.extras && p.extras.bundle_contents) || '', bundle_savings: (p.extras && p.extras.bundle_savings) || '' },
     sariee: p.sariee_text || {},
   }));
   res.render('admin/products', {
@@ -178,7 +180,7 @@ router.post('/products/:id/toggle', ah(async (req, res) => {
 
 // Text added on top of Sariee's (shown on the product page) and a small badge on the product's card.
 router.post('/products/:id/extras', ah(async (req, res) => {
-  const spec = { details: { type: 'rich', max: 3000 }, how_to_use: { type: 'rich', max: 3000 }, ingredients: { type: 'rich', max: 3000 }, badge: { type: 'text', max: 24 } };
+  const spec = { details: { type: 'rich', max: 3000 }, how_to_use: { type: 'rich', max: 3000 }, ingredients: { type: 'rich', max: 3000 }, badge: { type: 'text', max: 24 }, size: { type: 'text', max: 40 }, benefit: { type: 'text', max: 90 }, skin_type: { type: 'text', max: 60 }, bundle_contents: { type: 'rich', max: 600 }, bundle_savings: { type: 'text', max: 60 } };
   const out = {};
   for (const [k, sp] of Object.entries(spec)) {
     let s = String(Array.isArray(req.body[k]) ? req.body[k][0] : (req.body[k] == null ? '' : req.body[k])).replace(/\r\n?/g, '\n');

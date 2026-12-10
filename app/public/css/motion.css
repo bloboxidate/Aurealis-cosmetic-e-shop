@@ -306,7 +306,7 @@ body::after {
 }
 /* With motion: the section is tall and the stage sticks, so scrolling "plays" the chapter. Plain sticky
    (no JS pin), so touch devices get the same chapter without pin jank. */
-.au-motion:not(.au-fail) .au-aurora { height: 330vh; height: 330svh; }
+.au-motion:not(.au-fail) .au-aurora { height: 200vh; height: 200svh; } /* one screen of scrolling (was 330svh): the audit found products arrived on "screen six" */
 .au-motion:not(.au-fail) .au-aurora-stage { position: sticky; top: 0; height: 100vh; height: 100svh; }
 .au-motion:not(.au-fail) .au-aurora-lines { position: relative; height: clamp(300px, 52vh, 540px); }
 .au-motion:not(.au-fail) .au-aurora-line { position: absolute; left: 0; top: 50%; transform: translateY(-50%); margin: 0; width: 100%; opacity: 0; }

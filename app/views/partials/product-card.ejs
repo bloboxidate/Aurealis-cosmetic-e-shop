@@ -20,7 +20,8 @@
       <% if (p.badge) { %><span class="pc-badge"><%= p.badge %></span><% } %>
     </div>
     <div class="pc-name serif" data-product-name><%= p.name %></div>
-    <% if (showSub && p.subtitle) { %><div class="pc-sub"><%= p.subtitle %></div><% } %>
+    <% if (showSub && p.subtitle && !p.size_label && !p.benefit) { %><div class="pc-sub"><%= p.subtitle %></div><% } %>
+    <% if (p.size_label || p.benefit) { %><div class="pc-sub"><%= [p.size_label, p.benefit].filter(Boolean).join(' · ') %></div><% } %>
     <div class="pc-price"><%= price(p.price_cents) %></div>
   </a>
   <button type="button" class="product-card-add" data-product-id="<%= p.id %>">Add to bag</button>

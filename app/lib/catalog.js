@@ -179,6 +179,12 @@ function decorate(p, ov, catsBySariee, extras) {
     how_to_use: ex.how_to_use || p.how_to_use,
     ingredients: ex.ingredients || p.ingredients,
     badge: ex.badge || '',
+    // Facts the admin adds per product (shown on the card and the product page); blank = not shown. Nothing is invented here.
+    size_label: ex.size || '',
+    benefit: ex.benefit || '',
+    skin_type: ex.skin_type || '',
+    bundle_contents: ex.bundle_contents || '',
+    bundle_savings: ex.bundle_savings || '',
     extras: ex,
     sariee_text: { details: p.details, how_to_use: p.how_to_use, ingredients: p.ingredients },
     badges: p.badges.slice(),

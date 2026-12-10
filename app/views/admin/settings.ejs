@@ -11,6 +11,7 @@
     <a href="#announcement" class="is-on">Announcement bar</a>
     <a href="#entrance">Entrance</a>
     <a href="#sound">Sound</a>
+    <a href="#help">Help and delivery</a>
     <a href="#hero-video">Hero video</a>
     <a href="#payments">Payments</a>
     <a href="#email">Email</a>
@@ -46,7 +47,7 @@
 
       <section class="card card-pad section" id="sound">
         <div class="card-h">
-          <div><h2 class="card-t">Ambient sound</h2><p class="card-d">A soft, slow pad of sound that follows how far down the page someone has scrolled, with a gentle chime when something is added to the bag. Browsers only allow sound after a tap or a click, so it begins at the visitor’s first one. A small speaker icon in the header lets anyone switch it off, and their choice is remembered.</p></div>
+          <div><h2 class="card-t">Ambient sound <span class="hint">(currently switched off on the storefront)</span></h2><p class="card-d">The sound player is no longer loaded on the site, so nothing here has an effect until it is re-enabled in <code>views/partials/head.ejs</code>. A soft, slow pad of sound that follows how far down the page someone has scrolled, with a gentle chime when something is added to the bag. Browsers only allow sound after a tap or a click, so it begins at the visitor’s first one. A small speaker icon in the header lets anyone switch it off, and their choice is remembered.</p></div>
           <%- F.toggle('sound_default', site.sound_default, { label: 'Sound on by default' }) %>
         </div>
         <p class="hint" style="margin:0">Switching this off doesn’t remove the speaker icon: visitors can still turn the sound on. Anyone who has already chosen for themselves keeps their choice.</p>
@@ -67,6 +68,14 @@
           </div>
           <div class="hint" id="music-status">An MP3, M4A, OGG or WAV file up to <%= audioMax %>&nbsp;MB, which is about four minutes of MP3 at 128&nbsp;kbps. It plays on a loop, so pick something calm that repeats well. The chime when something is added to the bag stays. Make sure you have the right to use the track.<%- storageOn ? '' : ' <strong>Uploads need Supabase Storage (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY).</strong>' %></div>
         </div>
+      </section>
+
+      <section class="card card-pad section" id="help">
+        <div class="card-h">
+          <div><h2 class="card-t">Help and delivery</h2><p class="card-d">A WhatsApp button for customers with questions, and one line about delivery time. Leave a field empty to hide it.</p></div>
+        </div>
+        <%- F.text('whatsapp', 'WhatsApp number', site.whatsapp, { max: 30, opt: true, placeholder: '201001234567', hint: 'Digits only, with the country code and no plus sign or spaces. A floating WhatsApp button then appears on every page.' }) %>
+        <%- F.text('delivery_note', 'Delivery time line', site.delivery_note, { max: 120, opt: true, placeholder: 'Delivered in 2–4 working days', hint: 'Shown under Add to Bag on product pages and in the bag. Only write what you can keep.' }) %>
       </section>
 
       <section class="card card-pad section" id="hero-video">

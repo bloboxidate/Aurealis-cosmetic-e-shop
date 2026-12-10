@@ -122,12 +122,12 @@ function newOrderForStore({ order, phone, baseUrl }) {
     bodyHtml: (diff ? `<p style="margin:0 0 14px;padding:12px 14px;background:#fdecd9;border-radius:10px;"><strong>${esc(diff)}</strong></p>` : '')
       + (insta ? `<p style="margin:0 0 14px;padding:12px 14px;background:#fdecd9;border-radius:10px;"><strong>Paid by InstaPay.</strong> Sariee shows this order as Cash On Delivery: do not collect cash. Wait for a transfer of <strong>${money(order.total_cents)}</strong> with reference <strong>${esc(order.order_number)}</strong>.</p>` : '')
       + (card ? `<p style="margin:0 0 14px;padding:12px 14px;background:#e3f1e8;border-radius:10px;"><strong>Paid online by card (${money(order.total_cents)}).</strong> Sariee shows this order as Cash On Delivery: do not collect cash.</p>` : '')
-      + `<table role="presentation" cellpadding="0" cellspacing="0" width="100%">${row('Customer', esc(`${order.ship_first || ''} ${order.ship_last || ''}`.trim()))}${row('Email', esc(order.email))}${row('Mobile', esc(phone || ''))}${row('Address', esc(addressLine(order)))}${row('Payment', method)}</table>`
+      + `<table role="presentation" cellpadding="0" cellspacing="0" width="100%">${row('Customer', esc(`${order.ship_first || ''} ${order.ship_last || ''}`.trim()))}${row('Email', esc(order.email))}${row('Mobile', esc(phone || ''))}${row('Address', esc(addressLine(order)))}${row('Payment', method)}${order.gift_note ? row('Gift note', esc(order.gift_note)) : ''}</table>`
       + itemsTable(order.items) + totalsTable(order),
     footer: `Open it in Sariee to prepare and ship. Sent automatically by ${esc(baseUrl)}.`,
   });
   const text = `${diff ? diff + '\n\n' : ''}${insta ? 'PAID BY INSTAPAY - Sariee shows Cash On Delivery, do not collect cash. Wait for a transfer of ' + money(order.total_cents) + ' with reference ' + order.order_number + '.\n\n' : ''}${card ? 'PAID ONLINE BY CARD (' + money(order.total_cents) + ') - Sariee shows Cash On Delivery, do not collect cash.\n\n' : ''}`
-    + `New order ${order.order_number}\n\nCustomer: ${order.ship_first || ''} ${order.ship_last || ''}\nEmail: ${order.email}\nMobile: ${phone || ''}\nAddress: ${addressLine(order)}\nPayment: ${method}\n\n${itemsText(order.items)}\n\nTotal: ${money(order.total_cents)}`;
+    + `New order ${order.order_number}\n\nCustomer: ${order.ship_first || ''} ${order.ship_last || ''}\nEmail: ${order.email}\nMobile: ${phone || ''}\nAddress: ${addressLine(order)}\n${order.gift_note ? 'Gift note: ' + order.gift_note + '\n' : ''}Payment: ${method}\n\n${itemsText(order.items)}\n\nTotal: ${money(order.total_cents)}`;
   return { subject, text, html };
 }
 

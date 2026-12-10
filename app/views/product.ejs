@@ -13,8 +13,11 @@
   <main id="main">
 
   <div class="au-pad" style="padding:36px 64px 0;font-size:13px;color:#6b6357">
+    <% /* Only a category the store assigned in the admin gets a crumb: with none, product.category is Sariee's own label slugified ("Other"). */
+       var _crumbCat = (product.categories && product.categories.length && typeof navCategories !== 'undefined')
+         ? navCategories.find(function (c) { return c.slug === product.category; }) : null; %>
     <a class="au-link" href="/" style="color:#6b6357">Home</a> /
-    <a class="au-link" href="/shop?category=<%= product.category %>" style="color:#6b6357;text-transform:capitalize"><%= product.category %></a> /
+    <% if (_crumbCat) { %><a class="au-link" href="/shop?category=<%= _crumbCat.slug %>" style="color:#6b6357"><%= _crumbCat.name %></a> /<% } else { %><a class="au-link" href="/shop" style="color:#6b6357">Shop</a> /<% } %>
     <%= product.name %>
   </div>
 
@@ -56,6 +59,19 @@
       <div data-m-item role="heading" aria-level="1" class="serif" style="font-size:clamp(34px,7vw,58px);font-weight:500;line-height:1.04;margin-bottom:14px"><%= product.name %></div>
       <div data-m-item style="font-size:16px;letter-spacing:.12em;color:#3a352e;margin-bottom:24px;font-variant-numeric:tabular-nums"><%= money(product.price_cents) %></div>
       <div data-m-item class="pdp-desc"><%- paragraphs(product.description) %></div>
+      <% if (product.size_label || product.skin_type) { %>
+      <div data-m-item style="display:flex;gap:10px;flex-wrap:wrap;margin:-6px 0 24px">
+        <% if (product.size_label) { %><span style="padding:7px 14px;border-radius:100px;background:rgba(58,53,46,.08);font-size:12px;color:#3a352e"><strong>Size</strong> · <%= product.size_label %></span><% } %>
+        <% if (product.skin_type) { %><span style="padding:7px 14px;border-radius:100px;background:rgba(58,53,46,.08);font-size:12px;color:#3a352e"><strong>Skin type</strong> · <%= product.skin_type %></span><% } %>
+      </div>
+      <% } %>
+      <% if (product.bundle_contents) { %>
+      <div data-m-item style="margin:0 0 28px;padding:18px 20px;border-radius:16px;background:rgba(255,255,255,.6);max-width:460px">
+        <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#a8501f;font-weight:700;margin-bottom:8px">What is inside</div>
+        <div style="font-size:14px;line-height:1.7;color:#4a453d"><%- paragraphs(product.bundle_contents) %></div>
+        <% if (product.bundle_savings) { %><div style="margin-top:10px;font-size:13px;font-weight:700;color:#2f4a26"><%= product.bundle_savings %></div><% } %>
+      </div>
+      <% } %>
 
       <form data-m-item action="/cart/add" method="post" id="add-form">
         <input type="hidden" name="product_id" value="<%= product.id %>">
@@ -84,6 +100,9 @@
         </div>
       </form>
 
+      <% if (typeof site !== 'undefined' && site && site.delivery_note) { %>
+      <div data-m-item style="margin:-12px 0 26px;max-width:460px;font-size:13px;color:#5a5148;line-height:1.6"><strong style="font-weight:700">Delivery:</strong> <%= site.delivery_note %><br>Pay by card, InstaPay or cash on delivery.</div>
+      <% } %>
       <form data-m-item action="/wishlist/toggle" method="post" style="margin-top:-20px;margin-bottom:32px">
         <input type="hidden" name="product_id" value="<%= product.id %>">
         <input type="hidden" name="next" value="/product/<%= product.slug %>">

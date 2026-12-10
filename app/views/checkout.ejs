@@ -62,6 +62,11 @@
       </div>
 
       <div>
+        <div style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#a8501f;font-weight:700;margin-bottom:12px">Gift note <span style="text-transform:none;letter-spacing:0;font-weight:400;color:#6b6357">optional</span></div>
+        <textarea class="field" name="gift_note" rows="2" maxlength="200" placeholder="A short message to go with the order" style="width:100%;resize:vertical"><%= values.gift_note || '' %></textarea>
+      </div>
+
+      <div>
         <div style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#a8501f;font-weight:700;margin-bottom:12px">Payment</div>
         <label class="pay-opt">
           <span><input type="radio" name="payment_method" value="cod" <%= (values.payment_method === 'instapay' && payment.instapay_enabled) || (values.payment_method === 'card' && cardOn) ? '' : 'checked' %> style="margin-right:10px"><%= codName %></span>

@@ -120,6 +120,8 @@ router.post('/checkout', verifyCsrf, checkoutLimiter, ah(async (req, res) => {
   const g = await geo.cityGroups();
   const city = findCity(g, f.city_id);
   if (!city) return rerender('Please select a valid city.');
+  // Optional gift note: plain text, one paragraph, capped. It reaches the store email only (Sariee's order has no field for it).
+  f.gift_note = String(f.gift_note || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 200);
 
   // What the customer chose is checked here, never trusted from the form: Sariee only has cash on delivery, so an
   // InstaPay order is placed there as cash on delivery and marked on our side (database, emails, confirmation page).

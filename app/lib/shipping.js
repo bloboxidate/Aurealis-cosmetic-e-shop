@@ -52,4 +52,12 @@ function quote(stateName, weightKg) {
   return { zone, cents: (base + extraKg * extra) * 100 };
 }
 
-module.exports = { quote, zoneFor, cartWeightKg };
+// -> { minCents, maxCents } across every zone for a total weight: what the bag page shows before a city is known. Display only:
+// routes/checkout.js pricing() recomputes the real fee from the chosen governorate.
+function range(weightKg) {
+  const extraKg = Math.max(0, Math.ceil(Math.round((Number(weightKg) || 0) * 1000) / 1000 - BASE_KG));
+  const fees = Object.values(RATES).map(([base, extra]) => (base + extraKg * extra) * 100);
+  return { minCents: Math.min(...fees), maxCents: Math.max(...fees) };
+}
+
+module.exports = { quote, zoneFor, cartWeightKg, range };
